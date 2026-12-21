@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Caminho da Eletricidade - WebAR</title>
+
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.5.0/dist/aframe-extras.min.js"></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: system-ui, sans-serif;
+    }
+    video {
+      z-index: -2 !important;
+      object-fit: cover;
+    }
+    #btn-iniciar {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 14px 24px;
+      border: none;
+      border-radius: 999px;
+      background: #0ea5e9;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      z-index: 10000;
+    }
+    #btn-reescanear {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      padding: 10px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 10000;
+      display: none;
+    }
+    #aviso {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.86);
+      color: #fff;
+      font-size: 13px;
+      z-index: 9999;
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <button id="btn-iniciar">Iniciar câmera</button>
+  <button id="btn-reescanear">Reescanear</button>
+  <div id="aviso">Toque em "Iniciar câmera"</div>
+
+  <a-scene
+    id="cena-ar"
+    mindar-image="imageTargetSrc: ./folha.mind; maxTrack: 1; autoStart: false; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true; antialias: true; alpha: true;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-light type="hemisphere" color="#f8fafc" ground-color="#334155" intensity="1.5"></a-light>
+    <a-light type="directional" position="-0.5 -0.4 1.4" intensity="1.6"></a-light>
+  </a-scene>
+
+  <script>
+    const ALVOS = [
+      { index: 0, nome: 'Base A4 (sem cartas)', glb: './interrogacao.glb', escala: '0.18 0.18 0.18', pos: '0 0 0', rot: '0 0 0', corTeste: '#f59e0b' },
+      { index: 1, nome: 'Composta A4 (5 cartas)', glb: './circuito.glb', escala: '0.22 0.22 0.22', pos: '0 0 0', rot: '0 0 0', corTeste: '#22c55e' },
+      { index: 2, nome: 'Carta 1 - Usina', glb: './usina.glb', escala: '0.22 0.22 0.22', pos: '0 0 0', rot: '0 0 0', corTeste: '#38bdf8' },
+      { index: 3, nome: 'Carta 2 - Transmissão', glb: './transmissao.glb', escala: '0.22 0.22 0.22', pos: '0 0 0', rot: '0 0 0', corTeste: '#a855f7' },
+      { index: 4, nome: 'Carta 3 - Subestação', glb: './subestacao.glb', escala: '0.22 0.22 0.22', pos: '0 0 0', rot: '0 0 0', corTeste: '#f97316' },
+      { index: 5, nome: 'Carta 4 - Distribuição', glb: './distribuicao.glb', escala: '0.22 0.22 0.22', pos: '0 0 0', rot: '0 0 0', corTeste: '#eab308' },
+      { index: 6, nome: 'Carta 5 - Casa', glb: './casa.glb', escala: '0.22 0.22 0.22', pos: '0 0 0', rot: '0 0 0', corTeste: '#ef4444' }
+    ];
+
+    const aviso = document.getElementById('aviso');
+    const btnIniciar = document.getElementById('btn-iniciar');
+    const btnReescanear = document.getElementById('btn-reescanear');
+    const cena = document.getElementById('cena-ar');
+
+    async function montarAlvos() {
+      for (const alvo of ALVOS) {
+        const ancora = document.createElement('a-entity');
+        ancora.setAttribute('mindar-image-target', 'targetIndex: ' + alvo.index);
+
+        let temGlb = false;
+        try {
+          const resp = await fetch(alvo.glb, { method: 'HEAD' });
+          temGlb = resp.ok;
+        } catch (e) {
+          temGlb = false;
+        }
+
+        if (temGlb) {
+          const modelo = document.createElement('a-gltf-model');
+          modelo.setAttribute('src', alvo.glb);
+          modelo.setAttribute('position', alvo.pos);
+          modelo.setAttribute('rotation', alvo.rot);
+          modelo.setAttribute('scale', alvo.escala);
+          modelo.setAttribute('animation-mixer', 'loop: repeat; timeScale: 1');
+          ancora.appendChild(modelo);
+        } else {
+          const bloco = document.createElement('a-box');
+          bloco.setAttribute('width', '0.18');
+          bloco.setAttribute('height', '0.18');
+          bloco.setAttribute('depth', '0.18');
+          bloco.setAttribute('position', '0 0 0.09');
+          bloco.setAttribute('material', 'color: ' + alvo.corTeste + '; opacity: 0.85; transparent: true');
+          ancora.appendChild(bloco);
+        }
+
+        ancora.addEventListener('targetFound', () => {
+          aviso.textContent = 'Alvo ' + alvo.index + ': ' + alvo.nome;
+        });
+
+        ancora.addEventListener('targetLost', () => {
+          aviso.textContent = 'Câmera ativa — aponte para a folha ou carta';
+        });
+
+        cena.appendChild(ancora);
+      }
+    }
+
+    function esperarCenaPronta() {
+      if (cena.hasLoaded) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        const limite = setTimeout(() => {
+          reject(new Error('Tempo limite ao montar cena AR'));
+        }, 8000);
+        cena.addEventListener('loaded', () => {
+          clearTimeout(limite);
+          resolve();
+        }, { once: true });
+      });
+    }
+
+    cena.addEventListener('arReady', () => {
+      aviso.textContent = 'Câmera ativa — aponte para a folha ou carta';
+      btnReescanear.style.display = 'block';
+    });
+
+    cena.addEventListener('arError', () => {
+      aviso.textContent = 'Erro ao iniciar câmera ou carregar folha.mind';
+      btnIniciar.style.display = 'block';
+    });
+
+    btnIniciar.addEventListener('click', async () => {
+      btnIniciar.style.display = 'none';
+      aviso.textContent = 'Preparando alvos e câmera...';
+      try {
+        await montarAlvos();
+        await esperarCenaPronta();
+        const arSystem = cena.systems && cena.systems['mindar-image-system'];
+        if (!arSystem) {
+          throw new Error('mindar-image-system indisponível');
+        }
+        await arSystem.start();
+      } catch (err) {
+        aviso.textContent = 'Falha: ' + err.message;
+        btnIniciar.style.display = 'block';
+      }
+    });
+
+    btnReescanear.addEventListener('click', async () => {
+      const arSystem = cena.systems && cena.systems['mindar-image-system'];
+      if (!arSystem) {
+        return;
+      }
+      aviso.textContent = 'Reescaneando...';
+      arSystem.stop();
+      await arSystem.start();
+    });
+  </script>
+</body>
+</html>
